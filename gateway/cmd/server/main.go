@@ -439,7 +439,7 @@ func main() {
 		log.Fatalf("failed to load policies from %s: %v", policiesPath, err)
 	}
 
-	pool, err := pgxpool.New(context.Background(), dbURL)
+	pool, err := pgxpool.New(context.Background(), dbURL) //opens a PostgreSQL connection pool
 	if err != nil {
 		log.Fatalf("failed to connect to postgres: %v", err)
 	}
