@@ -1,0 +1,155 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: warehouse-mcp
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: warehouse-mcp
+  template:
+    metadata:
+      labels:
+        app: warehouse-mcp
+    spec:
+      containers:
+        - name: warehouse-mcp
+          image: mcp-guard/warehouse-mcp:latest
+          ports:
+            - containerPort: 8001
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: mcp-guard-secrets
+                  key: DATABASE_URL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: warehouse-mcp
+spec:
+  selector:
+    app: warehouse-mcp
+  ports:
+    - port: 8001
+      targetPort: 8001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: procurement-mcp
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: procurement-mcp
+  template:
+    metadata:
+      labels:
+        app: procurement-mcp
+    spec:
+      containers:
+        - name: procurement-mcp
+          image: mcp-guard/procurement-mcp:latest
+          ports:
+            - containerPort: 8002
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: mcp-guard-secrets
+                  key: DATABASE_URL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: procurement-mcp
+spec:
+  selector:
+    app: procurement-mcp
+  ports:
+    - port: 8002
+      targetPort: 8002
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-guard-gateway
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mcp-guard-gateway
+  template:
+    metadata:
+      labels:
+        app: mcp-guard-gateway
+    spec:
+      containers:
+        - name: gateway
+          image: mcp-guard/gateway:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: POLICIES_PATH
+              value: /app/config/policies.yaml
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: mcp-guard-secrets
+                  key: DATABASE_URL
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: mcp-guard-secrets
+                  key: JWT_SECRET
+          volumeMounts:
+            - name: policies
+              mountPath: /app/config
+      volumes:
+        - name: policies
+          configMap:
+            name: mcp-guard-policies
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-guard-gateway
+spec:
+  selector:
+    app: mcp-guard-gateway
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-guard-ui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mcp-guard-ui
+  template:
+    metadata:
+      labels:
+        app: mcp-guard-ui
+    spec:
+      containers:
+        - name: ui
+          image: mcp-guard/ui:latest
+          ports:
+            - containerPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-guard-ui
+spec:
+  selector:
+    app: mcp-guard-ui
+  ports:
+    - port: 3000
+      targetPort: 3000

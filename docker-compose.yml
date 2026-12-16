@@ -1,0 +1,72 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mcp-guard-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mcpguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mcpguard_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-mcpguard}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mcpguard} -d ${POSTGRES_DB:-mcpguard}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  warehouse-mcp:
+    build: ./services/warehouse-mcp
+    container_name: mcp-guard-warehouse
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-mcpguard}:${POSTGRES_PASSWORD:-mcpguard_dev}@postgres:5432/${POSTGRES_DB:-mcpguard}
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  procurement-mcp:
+    build: ./services/procurement-mcp
+    container_name: mcp-guard-procurement
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-mcpguard}:${POSTGRES_PASSWORD:-mcpguard_dev}@postgres:5432/${POSTGRES_DB:-mcpguard}
+    ports:
+      - "8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gateway:
+    build: ./gateway
+    container_name: mcp-guard-gateway
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-mcpguard}:${POSTGRES_PASSWORD:-mcpguard_dev}@postgres:5432/${POSTGRES_DB:-mcpguard}
+      JWT_SECRET: ${JWT_SECRET:-dev-super-secret-change-in-prod}
+      POLICIES_PATH: /app/policies.yaml
+      PORT: "8080"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      warehouse-mcp:
+        condition: service_started
+      procurement-mcp:
+        condition: service_started
+
+  ui:
+    build:
+      context: ./ui
+      args:
+        NEXT_PUBLIC_GATEWAY_URL: http://localhost:8080
+    container_name: mcp-guard-ui
+    ports:
+      - "3000:3000"
+    depends_on:
+      - gateway
+
+volumes:
+  postgres_data:

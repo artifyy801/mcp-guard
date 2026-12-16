@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-guard-policies
+data:
+  policies.yaml: |
+    upstreams:
+      warehouse:
+        url: http://warehouse-mcp:8001/mcp
+      procurement:
+        url: http://procurement-mcp:8002/mcp
+    rate_limit:
+      requests_per_second: 10
+      burst: 20
+    tools:
+      get_machine_status:
+        upstream: warehouse
+        required_scope: warehouse:read
+        tenant_argument: plant_id
+      check_part_stock:
+        upstream: warehouse
+        required_scope: warehouse:read
+        tenant_argument: plant_id
+      create_purchase_order:
+        upstream: procurement
+        required_scope: procurement:write
+        tenant_argument: plant_id
+      approve_vendor_payout:
+        upstream: procurement
+        required_scope: procurement:write
+        tenant_argument: plant_id
